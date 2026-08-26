@@ -1,0 +1,375 @@
+components:
+    schemas:
+        CreateOrder:
+            properties:
+                customer_email:
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:28
+                          source: ast
+                items:
+                    items:
+                        $ref: '#/components/schemas/Item'
+                    type: array
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:29
+                          source: ast
+            required:
+                - customer_email
+                - items
+            type: object
+            x-scribe-confidence: 0.9
+            x-scribe-source:
+                - detail: pydantic model
+                  file: main.py:27
+                  source: ast
+        Item:
+            properties:
+                note:
+                    type:
+                        - string
+                        - "null"
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:15
+                          source: ast
+                quantity:
+                    type: integer
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:14
+                          source: ast
+                sku:
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:13
+                          source: ast
+            required:
+                - quantity
+                - sku
+            type: object
+            x-scribe-confidence: 0.9
+            x-scribe-source:
+                - detail: pydantic model
+                  file: main.py:12
+                  source: ast
+        Order:
+            properties:
+                created_at:
+                    format: date-time
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:23
+                          source: ast
+                customer_email:
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:20
+                          source: ast
+                id:
+                    format: uuid
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:19
+                          source: ast
+                items:
+                    items:
+                        $ref: '#/components/schemas/Item'
+                    type: array
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:21
+                          source: ast
+                status:
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:24
+                          source: ast
+                total:
+                    format: double
+                    type: number
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: pydantic model
+                          file: main.py:22
+                          source: ast
+            required:
+                - created_at
+                - customer_email
+                - id
+                - items
+                - total
+            type: object
+            x-scribe-confidence: 0.9
+            x-scribe-source:
+                - detail: pydantic model
+                  file: main.py:18
+                  source: ast
+info:
+    title: fastapi
+    version: 0.0.0
+    x-scribe-confidence: 0.85
+openapi: 3.1.0
+paths:
+    /health:
+        get:
+            operationId: health
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                x-scribe-confidence: 0.9
+                                x-scribe-source:
+                                    - detail: fastapi route decorator
+                                      file: main.py:59
+                                      source: ast
+                    description: Successful Response
+                    x-scribe-confidence: 0.85
+                    x-scribe-source:
+                        - detail: fastapi route decorator
+                          file: main.py:59
+                          source: ast
+            x-scribe-confidence: 1
+            x-scribe-source:
+                - detail: fastapi route decorator
+                  file: main.py:59
+                  source: ast
+    /v1/orders:
+        get:
+            description: Returns a page of orders in reverse chronological order.
+            operationId: list_orders
+            parameters:
+                - in: query
+                  name: cursor
+                  required: false
+                  schema:
+                    type:
+                        - string
+                        - "null"
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: handler signature
+                          file: main.py:33
+                          source: ast
+                  x-scribe-confidence: 0.9
+                  x-scribe-source:
+                    - detail: handler signature
+                      file: main.py:33
+                      source: ast
+                - in: query
+                  name: limit
+                  required: false
+                  schema:
+                    type: integer
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: handler signature
+                          file: main.py:33
+                          source: ast
+                  x-scribe-confidence: 0.9
+                  x-scribe-source:
+                    - detail: handler signature
+                      file: main.py:33
+                      source: ast
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                items:
+                                    $ref: '#/components/schemas/Order'
+                                type: array
+                                x-scribe-confidence: 0.9
+                                x-scribe-source:
+                                    - detail: fastapi route decorator
+                                      file: main.py:32
+                                      source: ast
+                    description: Successful Response
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi route decorator
+                          file: main.py:32
+                          source: ast
+                "422":
+                    description: Validation Error
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi automatic request validation
+                          file: main.py:32
+                          source: ast
+            summary: List orders.
+            tags:
+                - orders
+            x-scribe-confidence: 1
+            x-scribe-source:
+                - detail: fastapi route decorator
+                  file: main.py:32
+                  source: ast
+        post:
+            operationId: create_order
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateOrder'
+                required: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Order'
+                    description: Successful Response
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi route decorator
+                          file: main.py:47
+                          source: ast
+                "422":
+                    description: Validation Error
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi automatic request validation
+                          file: main.py:47
+                          source: ast
+            summary: Create an order.
+            tags:
+                - orders
+            x-scribe-confidence: 1
+            x-scribe-source:
+                - detail: fastapi route decorator
+                  file: main.py:47
+                  source: ast
+    /v1/orders/{order_id}:
+        delete:
+            operationId: cancel_order
+            parameters:
+                - in: path
+                  name: order_id
+                  required: true
+                  schema:
+                    format: uuid
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: handler signature
+                          file: main.py:54
+                          source: ast
+                  x-scribe-confidence: 1
+                  x-scribe-source:
+                    - detail: handler signature
+                      file: main.py:54
+                      source: ast
+                - in: query
+                  name: reason
+                  required: false
+                  schema:
+                    x-scribe-confidence: 0.2
+                    x-scribe-source:
+                        - detail: handler signature
+                          file: main.py:54
+                          source: ast
+                  x-scribe-confidence: 0.4
+                  x-scribe-source:
+                    - detail: handler signature
+                      file: main.py:54
+                      source: ast
+            responses:
+                "204":
+                    description: Successful Response
+                    x-scribe-confidence: 0.2
+                    x-scribe-source:
+                        - detail: fastapi route decorator
+                          file: main.py:53
+                          source: ast
+                "422":
+                    description: Validation Error
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi automatic request validation
+                          file: main.py:53
+                          source: ast
+            summary: Cancel an order. The reason argument is deliberately untyped.
+            tags:
+                - orders
+            x-scribe-confidence: 1
+            x-scribe-source:
+                - detail: fastapi route decorator
+                  file: main.py:53
+                  source: ast
+        get:
+            operationId: get_order
+            parameters:
+                - in: path
+                  name: order_id
+                  required: true
+                  schema:
+                    format: uuid
+                    type: string
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: handler signature
+                          file: main.py:42
+                          source: ast
+                  x-scribe-confidence: 1
+                  x-scribe-source:
+                    - detail: handler signature
+                      file: main.py:42
+                      source: ast
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Order'
+                    description: Successful Response
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi route decorator
+                          file: main.py:41
+                          source: ast
+                "422":
+                    description: Validation Error
+                    x-scribe-confidence: 0.9
+                    x-scribe-source:
+                        - detail: fastapi automatic request validation
+                          file: main.py:41
+                          source: ast
+            summary: Fetch a single order by id.
+            tags:
+                - orders
+            x-scribe-confidence: 1
+            x-scribe-source:
+                - detail: fastapi route decorator
+                  file: main.py:41
+                  source: ast
+x-scribe-findings:
+    - at: main.py:54
+      kind: untyped_param
+      message: query parameter "reason" has no type annotation; schema is a guess
+      operation: DELETE /v1/orders/{order_id}
+      severity: info
+    - at: main.py:53
+      kind: unknown_response
+      message: no response_model or return annotation; response schema is unknown
+      operation: DELETE /v1/orders/{order_id}
+      severity: warn

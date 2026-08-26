@@ -1,0 +1,24 @@
+name: API spec
+
+# Fails the build when the committed OpenAPI spec and the source code disagree.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  spec-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+
+      - name: Build scribe
+        run: go build -o bin/scribe ./cmd/scribe
+
+      - name: Check for spec drift
+        # Exit 3 means differences were found; anything else is a tool failure.
+        run: ./bin/scribe diff ./testdata/fastapi -baseline ./openapi.yaml -fail-on breaking

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scribe review</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --line: #262c37; --text: #e6e9ef;
+    --dim: #8b94a3; --accent: #6ea8fe; --high: #3fb950; --med: #d29922; --low: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--panel);
+    border-bottom: 1px solid var(--line); padding: 14px 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .meta { color: var(--dim); font-size: 12px; }
+  .spacer { flex: 1; }
+  button {
+    background: var(--accent); color: #04101f; border: 0; border-radius: 6px;
+    padding: 7px 14px; font-weight: 600; cursor: pointer; font-size: 13px;
+  }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  main { padding: 20px; max-width: 1000px; margin: 0 auto; }
+  .op {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .op.ignored { opacity: .45; }
+  .op-head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer;
+  }
+  .method {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #21262d; min-width: 58px; text-align: center;
+  }
+  .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; border: 1px solid; }
+  .badge.high { color: var(--high); border-color: var(--high); }
+  .badge.med { color: var(--med); border-color: var(--med); }
+  .badge.low { color: var(--low); border-color: var(--low); }
+  .needs { background: var(--low); color: #fff; border: 0; font-weight: 700; }
+  .src { color: var(--dim); font-size: 11px; font-family: ui-monospace, monospace; }
+  .body { border-top: 1px solid var(--line); padding: 14px; display: none; }
+  .op.open .body { display: block; }
+  .section { margin-bottom: 16px; }
+  .section h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 8px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .row > label { font-family: ui-monospace, monospace; font-size: 12px; min-width: 130px; color: var(--dim); }
+  input[type=text] {
+    background: #0d1017; border: 1px solid var(--line); color: var(--text);
+    border-radius: 5px; padding: 6px 9px; font-size: 13px; flex: 1; min-width: 120px;
+  }
+  input[type=text].todo { border-color: var(--low); }
+  input[type=text]:focus { outline: 1px solid var(--accent); }
+  .narrow { flex: 0 0 130px; min-width: 130px; }
+  .finding { font-size: 12px; padding: 6px 9px; border-radius: 5px; margin-bottom: 5px; border-left: 3px solid; background: #0d1017; }
+  .finding.warn { border-color: var(--med); }
+  .finding.error { border-color: var(--low); }
+  .finding.info { border-color: var(--dim); }
+  .finding .at { color: var(--dim); font-family: ui-monospace, monospace; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px 16px; font-size: 13px;
+  }
+  .empty { color: var(--dim); text-align: center; padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scribe review</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <label class="meta"><input type="checkbox" id="onlyNeeds"> only needs review</label>
+  <button class="ghost" id="reload">Reload</button>
+  <button id="save">Save scribe.lock</button>
+</header>
+<main id="list"><div class="empty">Loading…</div></main>
+
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+let state = null;
+const edits = { ignore: new Set(), operations: {} };
+
+const conf = c => c >= 0.9 ? "high" : c >= 0.6 ? "med" : "low";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function opEdit(key) {
+  return edits.operations[key] ??= { summary: "", description: "", tags: [], deprecated: false, params: {}, responses: {}, bodyRef: "" };
+}
+
+async function load() {
+  const res = await fetch("/api/state", { headers: { "X-Scribe-Token": token } });
+  if (!res.ok) { document.getElementById("list").innerHTML = `<div class="empty">${esc(await res.text())}</div>`; return; }
+  state = await res.json();
+
+  edits.ignore = new Set(state.operations.filter(o => o.ignored).map(o => o.key));
+  for (const op of state.operations) {
+    op.params ??= []; op.responses ??= []; op.findings ??= []; op.tags ??= [];
+    const e = opEdit(op.key);
+    e.summary = op.summary; e.description = op.description;
+    e.tags = op.tags; e.deprecated = op.deprecated;
+    e.bodyRef = op.body ? op.body.ref : "";
+    for (const p of op.params) e.params[p.name] = { description: p.description, type: p.type, required: p.required, set: !p.needs && (p.description !== "" || p.type !== "") };
+    for (const r of op.responses) e.responses[String(r.status)] = { description: r.description, ref: r.ref };
+  }
+  render();
+}
+
+function render() {
+  document.getElementById("meta").textContent =
+    `${state.root} · ${state.frameworks.join(", ")} · ${state.operations.length} operations · ` +
+    `${Math.round(state.confidence * 100)}% confidence · ${state.needsCount} values need review`;
+
+  const onlyNeeds = document.getElementById("onlyNeeds").checked;
+  const ops = onlyNeeds ? state.operations.filter(o => o.needs > 0 && !edits.ignore.has(o.key)) : state.operations;
+  const list = document.getElementById("list");
+
+  if (!ops.length) { list.innerHTML = `<div class="empty">Nothing left to review.</div>`; return; }
+  list.innerHTML = ops.map(renderOp).join("");
+
+  list.querySelectorAll(".op-head").forEach(h =>
+    h.onclick = e => { if (e.target.tagName !== "BUTTON") h.parentElement.classList.toggle("open"); });
+  list.querySelectorAll("[data-field]").forEach(el => el.oninput = onEdit);
+  list.querySelectorAll("[data-ignore]").forEach(b => b.onclick = onIgnore);
+}
+
+function renderOp(op) {
+  const ignored = edits.ignore.has(op.key);
+  const badge = op.needs > 0 ? `<span class="badge needs">${op.needs} to review</span>` : "";
+  const e = opEdit(op.key);
+
+  return `
+  <div class="op ${ignored ? "ignored" : ""} ${op.needs > 0 ? "open" : ""}">
+    <div class="op-head">
+      <span class="method">${esc(op.method)}</span>
+      <span class="path">${esc(op.path)}</span>
+      <span class="badge ${conf(op.confidence)}">${Math.round(op.confidence * 100)}%</span>
+      ${badge}
+      <span class="spacer"></span>
+      <span class="src">${esc(op.source)}</span>
+      <button class="ghost" data-ignore="${esc(op.key)}">${ignored ? "Include" : "Ignore"}</button>
+    </div>
+    <div class="body">
+      ${op.findings.length ? `<div class="section"><h3>Findings</h3>${op.findings.map(f =>
+        `<div class="finding ${esc(f.severity)}">${esc(f.message)} <span class="at">${esc(f.at)}</span></div>`).join("")}</div>` : ""}
+
+      <div class="section">
+        <h3>Description</h3>
+        <div class="row"><label>summary</label>
+          <input type="text" data-field data-op="${esc(op.key)}" data-kind="summary" value="${esc(e.summary)}"></div>
+        <div class="row"><label>description</label>
+          <input type="text" data-field data-op="${esc(op.key)}" data-kind="description" value="${esc(e.description)}"></div>
+      </div>
+
+      ${op.params.length ? `<div class="section"><h3>Parameters</h3>${op.params.map(p => `
+        <div class="row">
+          <label>${esc(p.name)} <span class="src">(${esc(p.in)})</span></label>
+          <input type="text" class="narrow ${p.needs ? "todo" : ""}" data-field data-op="${esc(op.key)}" data-kind="paramType" data-name="${esc(p.name)}"
+                 placeholder="type" value="${esc(e.params[p.name]?.type ?? "")}">
+          <input type="text" data-field data-op="${esc(op.key)}" data-kind="paramDesc" data-name="${esc(p.name)}"
+                 placeholder="description" value="${esc(e.params[p.name]?.description ?? "")}">
+          <span class="badge ${conf(p.confidence)}">${Math.round(p.confidence * 100)}%</span>
+        </div>`).join("")}</div>` : ""}
+
+      ${op.responses.length ? `<div class="section"><h3>Responses</h3>${op.responses.map(r => `
+        <div class="row">
+          <label>${r.status}</label>
+          <input type="text" class="${r.needs ? "todo" : ""}" data-field data-op="${esc(op.key)}" data-kind="respDesc" data-name="${r.status}"
+                 placeholder="description" value="${esc(e.responses[String(r.status)]?.description ?? "")}">
+          <input type="text" class="narrow" data-field data-op="${esc(op.key)}" data-kind="respRef" data-name="${r.status}"
+                 placeholder="model ref" value="${esc(e.responses[String(r.status)]?.ref ?? "")}">
+          <span class="badge ${conf(r.confidence)}">${Math.round(r.confidence * 100)}%</span>
+        </div>`).join("")}</div>` : ""}
+
+      ${op.body ? `<div class="section"><h3>Request body</h3>
+        <div class="row"><label>model ref</label>
+          <input type="text" class="${op.body.needs ? "todo" : ""}" data-field data-op="${esc(op.key)}" data-kind="bodyRef"
+                 placeholder="model name" value="${esc(e.bodyRef)}">
+          <span class="badge ${conf(op.body.confidence)}">${Math.round(op.body.confidence * 100)}%</span>
+        </div></div>` : ""}
+    </div>
+  </div>`;
+}
+
+function onEdit(ev) {
+  const el = ev.target, e = opEdit(el.dataset.op), v = el.value, name = el.dataset.name;
+  switch (el.dataset.kind) {
+    case "summary": e.summary = v; break;
+    case "description": e.description = v; break;
+    case "bodyRef": e.bodyRef = v; break;
+    case "paramType": (e.params[name] ??= {}).type = v; e.params[name].set = true; break;
+    case "paramDesc": (e.params[name] ??= {}).description = v; e.params[name].set = true; break;
+    case "respDesc": (e.responses[name] ??= {}).description = v; break;
+    case "respRef": (e.responses[name] ??= {}).ref = v; break;
+  }
+}
+
+function onIgnore(ev) {
+  const key = ev.target.dataset.ignore;
+  edits.ignore.has(key) ? edits.ignore.delete(key) : edits.ignore.add(key);
+  render();
+}
+
+async function save() {
+  const btn = document.getElementById("save");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/lock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Scribe-Token": token },
+      body: JSON.stringify({ ignore: [...edits.ignore], operations: edits.operations }),
+    });
+    const out = res.ok ? await res.json() : { error: await res.text() };
+    toast(out.error ? `Failed: ${out.error}` : `Saved ${out.saved} (${out.operations} operations, ${out.ignored} ignored)`);
+  } finally { btn.disabled = false; }
+}
+
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+document.getElementById("save").onclick = save;
+document.getElementById("reload").onclick = load;
+document.getElementById("onlyNeeds").onchange = render;
+load();
+</script>
+</body>
+</html>

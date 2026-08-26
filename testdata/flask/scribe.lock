@@ -1,0 +1,34 @@
+# Reviewed corrections for the catalog service.
+# Human input outranks every other source, so re-scanning never undoes these.
+version: 1
+
+ignore:
+  - GET /healthz
+
+operations:
+  POST /v2/catalog/items:
+    summary: Create a catalog item
+    tags: [catalog]
+    requestBody:
+      ref: CatalogItem
+    responses:
+      "201":
+        description: The created item
+        ref: CatalogItem
+
+  GET /v2/catalog/items:
+    params:
+      page:
+        description: 1-based page number
+        type: integer
+        required: true
+
+models:
+  CatalogItem:
+    properties:
+      sku:
+        type: string
+      price:
+        type: number
+        format: double
+    required: [sku, price]
